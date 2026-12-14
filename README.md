@@ -21,7 +21,7 @@ built as ordinary sites: a forum, Chat, Contacts, an app store and an IDE for ma
 
 -----------------------------------------------
 
-### Our official apps and sites
+### Hyperscape's official apps and sites
 
 #### The Appstore
 An easy way to install our official apps.
@@ -80,6 +80,7 @@ Based on UZDoom, a modern and full-featured Doom engine, compatible with most mo
 
 ## TODOs
 
+- investigate long-run crash (maybe computer sleep and/or wifi changes)
 - improve UX and interractibility of the shell both on desktop and mobile like mainstream browsers (make
 sure any text can be selected and right-clicked, make the content zoomable...)
 - make the appstore a real appstore (per-app page with more info such as images, a description, size, date
