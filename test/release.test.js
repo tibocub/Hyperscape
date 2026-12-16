@@ -17,10 +17,32 @@ if (typeof Bare !== 'undefined') {
     const appImage = path.join(tmp, 'Hyperscape-Linux.AppImage')
     fs.writeFileSync(apk, 'apk')
     fs.writeFileSync(appImage, 'appimage')
-    const pkg = { name: 'hyperscape', productName: 'Hyperscape', version: '1.2.3', upgrade: 'pear://x' }
+    const pkg = { name: 'hyperscape', productName: 'Hyperscape', version: '1.2.3', upgrade: 'pear://x', dataFormat: 2 }
     const dir = releaseFolder([appImage, apk], { out: path.join(tmp, 'out'), pkg })
     t.is(fs.readFileSync(path.join(dir, 'by-arch', 'android-arm64', 'app', 'Hyperscape.apk'), 'utf-8'), 'apk')
     t.is(fs.readFileSync(path.join(dir, 'by-arch', 'linux-x64', 'app', 'Hyperscape.AppImage'), 'utf-8'), 'appimage')
     t.is(JSON.parse(fs.readFileSync(path.join(dir, 'by-arch', '..', 'package.json'), 'utf-8')).version, '1.2.3')
+    t.is(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8')).dataFormat, 2)
+  })
+
+  test('a sibling is pinned at its commit, only once that commit is pushed and nothing is changed', async (t) => {
+    const { execFileSync } = await import('child_process')
+    const { pins } = await import('../scripts/pin.js')
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-pin-'))
+    t.teardown(() => fs.rmSync(tmp, { recursive: true, force: true }))
+    const lib = path.join(tmp, 'lib')
+    const git = (...args) => execFileSync('git', ['-C', lib, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf-8' }).trim()
+    execFileSync('git', ['init', '-q', '--bare', path.join(tmp, 'remote.git')])
+    execFileSync('git', ['clone', '-q', path.join(tmp, 'remote.git'), lib], { stdio: 'ignore' })
+    fs.writeFileSync(path.join(lib, 'a'), '1')
+    git('add', 'a')
+    git('commit', '-qm', 'one')
+    t.exception(() => pins(tmp, ['lib']), /not pushed/)
+    git('push', '-q', 'origin', 'HEAD')
+    t.alike(pins(tmp, ['lib']), { lib: git('rev-parse', 'HEAD') })
+    fs.chmodSync(path.join(lib, 'a'), 0o755)
+    t.alike(Object.keys(pins(tmp, ['lib'])), ['lib'], 'a mode change is none')
+    fs.writeFileSync(path.join(lib, 'a'), '2')
+    t.exception(() => pins(tmp, ['lib']), /uncommitted/)
   })
 }

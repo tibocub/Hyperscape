@@ -35,25 +35,34 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: Hyperscape
+      - name: the sibling commits this release is pinned to (scripts/pin.js)
+        id: pin
+        shell: bash
+        run: jq -r 'to_entries[] | "\(.key)=\(.value)"' Hyperscape/siblings.json >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/hypergraph
+          ref: ${{ steps.pin.outputs.hypergraph }}
           path: hypergraph
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/swarmwire
+          ref: ${{ steps.pin.outputs.swarmwire }}
           path: swarmwire
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/HyperDNS
+          ref: ${{ steps.pin.outputs.hyperDNS }}
           path: hyperDNS
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/SwarmFS
+          ref: ${{ steps.pin.outputs.SwarmFS }}
           path: SwarmFS
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/hypermd
+          ref: ${{ steps.pin.outputs.HyperMD }}
           path: HyperMD
       - uses: actions/setup-node@v4
         with:
@@ -159,25 +168,34 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: Hyperscape
+      - name: the sibling commits this release is pinned to (scripts/pin.js)
+        id: pin
+        shell: bash
+        run: jq -r 'to_entries[] | "\(.key)=\(.value)"' Hyperscape/siblings.json >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/hypergraph
+          ref: ${{ steps.pin.outputs.hypergraph }}
           path: hypergraph
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/swarmwire
+          ref: ${{ steps.pin.outputs.swarmwire }}
           path: swarmwire
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/HyperDNS
+          ref: ${{ steps.pin.outputs.hyperDNS }}
           path: hyperDNS
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/SwarmFS
+          ref: ${{ steps.pin.outputs.SwarmFS }}
           path: SwarmFS
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/hypermd
+          ref: ${{ steps.pin.outputs.HyperMD }}
           path: HyperMD
       - uses: actions/setup-node@v4
         with:

@@ -46,8 +46,9 @@ Commit that line: it is public, like a site key. Every build made from now on fo
 
 `.github/workflows/release.yml` builds the first download of each version; Pear carries every update after it.
 
-1. Raise `"version"` in `package.json`, commit, push. The tag must be `v<version>`: the workflow fails otherwise.
-2. `git tag v0.0.2 && git push origin v0.0.2`. The workflow also runs by hand (Actions → release → Run workflow): on a branch it builds and keeps the two files as workflow artifacts and makes no release.
+1. Commit and push `main` and the sibling repos.
+2. `npm version patch && git push --follow-tags` (or `minor`: [CONTRIBUTING, Versions](../CONTRIBUTING.md#versions)).
+   It pins the siblings in `siblings.json`, commits and tags `v<version>`. The workflow also runs by hand (Actions → release → Run workflow): on a branch it builds and keeps the two files as workflow artifacts and makes no release.
 3. It builds `Hyperscape-Windows.exe` and `Hyperscape-Windows-portable.zip` on `windows-latest` and `Hyperscape-Linux.AppImage` on `ubuntu-24.04` with `npm run build`, and the signed `Hyperscape-Android.apk` ([android.md](android.md)), then makes a **draft** release of the tag with them attached. Review the draft, then publish it. Nothing is signed (see "Install it") and CI never touches Pear.
 4. Make the Pear release by hand, from the PC, as in "Each release" below. It is what installed copies update from, and it is the one that carries the preset apps.
 

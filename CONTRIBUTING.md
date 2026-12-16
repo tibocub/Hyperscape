@@ -68,6 +68,35 @@ fix the helper's permissions; never use `--no-sandbox`, which turns off the OS s
 sudo chown root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
 ```
 
+## Versions
+
+Hyperscape has one version (`package.json`) for desktop, Android and the helper, built from the same tag. The
+libraries beside it each version themselves by the same rule.
+
+While it is `0.x`:
+
+| Bump | When |
+|---|---|
+| patch (`0.0.4` → `0.0.5`) | anything compatible: fixes and features |
+| minor (`0.0.5` → `0.1.0`) | something breaks: what is stored, what peers say to each other, or `window.hyper` |
+
+From `1.0.0` it is [semantic versioning](https://semver.org): major breaks, minor adds, patch fixes.
+
+`"dataFormat"` in `package.json` goes up whenever a new version can't use what the one before stored (and is a
+minor bump). A release publishes it, so that something updating unattended can refuse such a release.
+
+## Release
+
+With `main` committed and pushed, and each sibling too:
+
+```bash
+npm version patch && git push --follow-tags   # or minor
+```
+
+`npm version` writes the siblings' commits to `siblings.json` (it refuses uncommitted or unpushed ones), commits
+and tags; the tag starts the release workflow, which builds with exactly those commits and leaves a draft GitHub
+release. Then the Pear release, by hand: [docs/packaging.md](docs/packaging.md).
+
 ## Send a change
 
 1. Branch from `main`.

@@ -13,7 +13,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 /**
  * The folder `pear stage` takes: each build under by-arch/<platform>-<arch>/app.
  * @param {string[]} builds
- * @param {{ out?: string, pkg?: { name: string, productName: string, version: string, upgrade?: string }, macArch?: string }} [opts]
+ * @param {{ out?: string, pkg?: { name: string, productName: string, version: string, upgrade?: string, dataFormat?: number }, macArch?: string }} [opts]
  */
 export function releaseFolder (builds, { out = path.join(ROOT, 'out', 'release'), pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8')), macArch = 'arm64' } = {}) {
   if (!pkg.upgrade) throw new Error('package.json has no "upgrade" link: run `pear touch` first (docs/packaging.md)')
@@ -31,8 +31,8 @@ export function releaseFolder (builds, { out = path.join(ROOT, 'out', 'release')
     else if (host === 'android-arm64') fs.copyFileSync(build, path.join(app, pkg.productName + '.apk')) // android/js/updater.js looks for this name
     else execFileSync('unzip', ['-q', build, '-d', app]) // the .app, kept a folder
   }
-  const { name, productName, version, upgrade } = pkg
-  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name, productName, version, upgrade }, null, 2) + '\n')
+  const { name, productName, version, upgrade, dataFormat } = pkg // dataFormat: what is stored changed, for whoever updates unattended
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name, productName, version, upgrade, dataFormat }, null, 2) + '\n')
   return dir
 }
 
