@@ -69,7 +69,7 @@ The same helper as one file, with the I2P router in it: nothing to clone or inst
 machine (with the router addon in place, [router.md](router.md)):
 
 ```bash
-npm run build:helper     # out/helper/<platform>-<arch>/hyperscape-helper
+npm run build:helper     # out/helper/<platform>/hyperscape-helper
 ./hyperscape-helper [--config <file>] [--dir <folder>] [--join hg:...]
 ./hyperscape-helper purge --helper
 ```

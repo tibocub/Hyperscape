@@ -239,7 +239,7 @@ jobs:
         env:
           HYPERSCAPE_NO_I2P: 1
         run: |
-          cp "Hyperscape/out/helper/${{ matrix.host }}/${{ matrix.bin }}" "$RUNNER_TEMP/${{ matrix.name }}${{ matrix.ext }}"
+          cp Hyperscape/out/helper/*/${{ matrix.bin }} "$RUNNER_TEMP/${{ matrix.name }}${{ matrix.ext }}"
           cd "$RUNNER_TEMP"
           "./${{ matrix.name }}${{ matrix.ext }}" --dir helper-data --config helper.conf --bootstrap 127.0.0.1:1 > helper.log 2>&1 &
           for i in $(seq 60); do grep -q 'online; stop with' helper.log && break; sleep 1; done

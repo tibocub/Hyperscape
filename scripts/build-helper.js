@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run build:helper: the helper as one file, out/helper/<platform>-<arch>/hyperscape-helper, from this checkout's
+// npm run build:helper: the helper as one file, out/helper/<platform>/hyperscape-helper, from this checkout's
 // engine (the same one the app is built from). Needs router/prebuilds/<platform>-<arch>/i2pd.node (docs/router.md).
 import path from 'path'
 import { execFileSync } from 'child_process'
