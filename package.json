@@ -1,7 +1,7 @@
 {
   "name": "hyperscape",
   "productName": "Hyperscape",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "dataFormat": 1,
   "upgrade": "pear://ex5z59oxwpswpcy3gccy6ikptn4mxcnxwcck53qeyn7rm6a7crxy",
   "private": true,
