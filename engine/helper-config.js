@@ -15,6 +15,7 @@ const LISTS = new Set(['join', 'seed', 'space'])
  * @property {string[]} join
  * @property {'on' | 'off'} i2p on: it also listens on I2P (its own router) and is a node of the DHT inside I2P, so
  *   anonymous identities find its spaces and others; off: the regular network only
+ * @property {'on' | 'off'} update on: the standalone helper installs new versions by itself
  * @property {number} [port] the I2P router's port (TCP and UDP), to open in the firewall; unset: a new one at every start
  */
 
@@ -34,6 +35,7 @@ const CHECK = {
   space: (v) => spaceLine(v),
   join: (v) => (/^hg:\S+$/.test(v) ? v : undefined),
   i2p: (v) => (v === 'on' || v === 'off' ? v : undefined),
+  update: (v) => (v === 'on' || v === 'off' ? v : undefined),
   port: (v) => (/^\d+$/.test(v) && Number(v) >= 1024 && Number(v) <= 65535 ? Number(v) : undefined)
 }
 
@@ -60,7 +62,7 @@ export const configFile = () => path.join(os.homedir(), '.config', 'hyperscape-h
 
 /** @returns {HelperConfig} */
 export function defaults (hostname = os.hostname()) {
-  return { dir: path.join(os.homedir(), '.local', 'share', 'hyperscape-helper'), name: `Helper (${hostname})`, share: null, upload: null, apps: 'official', seed: [], space: [], join: [], i2p: 'on' }
+  return { dir: path.join(os.homedir(), '.local', 'share', 'hyperscape-helper'), name: `Helper (${hostname})`, share: null, upload: null, apps: 'official', seed: [], space: [], join: [], i2p: 'on', update: 'on' }
 }
 
 /**
@@ -132,6 +134,10 @@ export function template (base = defaults()) {
 # The I2P router's port, TCP and UDP: open it in the firewall so others reach it and it relays. Default: a new
 # one at every start (restart).
 # port = 10489
+
+# on: the standalone helper installs new versions by itself, and goes back if one fails. off: it stays as it is
+# (restart).
+# update = ${base.update}
 
 # An invite to a circle; used once.
 # join = hg:...

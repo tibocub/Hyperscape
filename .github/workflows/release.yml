@@ -246,6 +246,13 @@ jobs:
           kill $! || true
           cat helper.log
           grep -q 'online; stop with' helper.log
+      # a second build numbered higher stands for the next release (test/helper-update.e2e.mjs)
+      - name: check it updates itself, and goes back
+        working-directory: Hyperscape
+        run: |
+          npm version --no-git-tag-version --ignore-scripts 999.0.0 > /dev/null
+          npm run build:helper
+          node test/helper-update.e2e.mjs "$RUNNER_TEMP/${{ matrix.name }}${{ matrix.ext }}" out/helper/*/${{ matrix.bin }} 999.0.0
       - name: Defender scan, fails on any detection
         if: runner.os == 'Windows'
         shell: pwsh

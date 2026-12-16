@@ -25,6 +25,18 @@ if (typeof Bare !== 'undefined') {
     t.is(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8')).dataFormat, 2)
   })
 
+  test('the helper binaries are staged under the name each updater asks for', (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-release-'))
+    t.teardown(() => fs.rmSync(tmp, { recursive: true, force: true }))
+    const builds = ['Hyperscape-Helper-Linux', 'Hyperscape-Helper-Windows.exe', 'Hyperscape-Helper-macOS'].map((n) => path.join(tmp, n))
+    for (const b of builds) fs.writeFileSync(b, path.basename(b))
+    const dir = releaseFolder(builds, { out: path.join(tmp, 'out'), pkg: { name: 'hyperscape', productName: 'Hyperscape', version: '1.2.3', upgrade: 'pear://x' } })
+    const read = (...p) => fs.readFileSync(path.join(dir, 'by-arch', ...p), 'utf-8')
+    t.is(read('linux-x64', 'app', 'hyperscape-helper'), 'Hyperscape-Helper-Linux')
+    t.is(read('win32-x64', 'app', 'hyperscape-helper.exe'), 'Hyperscape-Helper-Windows.exe')
+    t.is(read('darwin-arm64', 'app', 'hyperscape-helper'), 'Hyperscape-Helper-macOS')
+  })
+
   test('a sibling is pinned at its commit, only once that commit is pushed and nothing is changed', async (t) => {
     const { execFileSync } = await import('child_process')
     const { pins } = await import('../scripts/pin.js')

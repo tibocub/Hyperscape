@@ -13,6 +13,8 @@ import { plan, purge } from './purge.js'
 // imported, not read by path: the standalone helper has no files beside it
 import presets from '../shell/preset.json' with { type: 'json' }
 import i2pNodes from '../shell/i2p-bootstrap.json' with { type: 'json' }
+import pkg from '../package.json' with { type: 'json' }
+import { UPDATED, confirm, onTrial } from './update.js'
 
 const standalone = !import.meta.url.startsWith('file:') // bare-build's single binary
 // the hosts the router addon is built for, and so the helper binaries (package.json "#router-addon")
@@ -160,7 +162,9 @@ async function runHelper () {
     }, 500)
   })
   let stopping = false
-  const stop = async () => {
+  /** @type {{ close: () => Promise<void> } | null} */
+  let updates = null
+  const stop = async (code = 0) => {
     if (stopping) return
     stopping = true
     watcher.close()
@@ -169,15 +173,45 @@ async function runHelper () {
     await rpc.request('close').catch(() => {})
     await engine.closed
     if (router) await router.stop().catch(() => {})
+    if (updates) await updates.close()
     fs.rmSync(pid, { force: true })
     console.log('stopped')
-    process.exit(0)
+    process.exit(code)
   }
-  process.on('SIGINT', stop)
-  process.on('SIGTERM', stop)
+  process.on('SIGINT', () => stop())
+  process.on('SIGTERM', () => stop())
+  if (standalone) updates = await selfUpdate(config, () => stopping, () => stop(UPDATED))
   await h.apply(config)
   await h.report()
   console.log('online; stop with Ctrl+C or systemctl stop')
+}
+
+/**
+ * The standalone helper's update and its trial of a new version. Before the first sync, which can take long.
+ * @param {import('./helper-config.js').HelperConfig} config @param {() => boolean} stopping @param {() => void} restart
+ */
+async function selfUpdate (config, stopping, restart) {
+  const bin = process.execPath
+  // a new version is kept once it has run this long, within the supervisor's 10 minutes. Not tied to being online:
+  // the first sync takes as long as the network does
+  if (onTrial(bin)) setTimeout(() => { if (!stopping()) confirm(bin) }, Number(process.env.HYPERSCAPE_CONFIRM_MS) || 5 * 60000)
+  const channel = process.env.HYPERSCAPE_UPGRADE || pkg.upgrade // the variable: tests' own channel
+  if (config.update === 'on' && channel) {
+    const { follow } = await import('./updater.js')
+    const following = await follow({
+      dir: path.join(config.dir, 'update'),
+      bin,
+      version: pkg.version,
+      dataFormat: pkg.dataFormat,
+      upgrade: channel,
+      bootstrap: opts.bootstrap,
+      installed: (version) => { console.log(`update: version ${version} installed, restarting`); restart() }
+    }).catch((err) => console.log(`update: ${err.message}`)) // the helper runs on without updates
+    if (following) console.log(`version ${pkg.version}, updating itself from ${channel}`)
+    return following || null
+  }
+  console.log(`version ${pkg.version}, updates off`)
+  return null
 }
 
 /** @returns {Promise<import('../shell/router.js').Run>} the router as its own Bare process, from the source tree */

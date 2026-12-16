@@ -184,7 +184,9 @@ test('the release seeder: its service reads the channel the installer writes, as
   t.ok(unit.includes('EnvironmentFile=/etc/default/hyperscape-seed'), 'reads the env file')
   t.ok(unit.includes('ExecStart=/usr/bin/env pear seed ${HB_RELEASE_LINK}'), 'seeds the channel as one argument')
   t.ok(install.includes('echo "HB_RELEASE_LINK=$LINK" > /etc/default/hyperscape-seed'), 'the installer writes that file')
-  t.ok(install.includes('scripts/hyperscape-seed.service" /etc/systemd/system/hyperscape-seed.service'), 'and installs the service')
+  t.ok(install.includes('hyperscape-seed.service" /etc/systemd/system/hyperscape-seed.service'), 'and installs the service')
+  const helper = fs.readFileSync(path.join(scripts, 'hyperscape-helper.service'), 'utf8')
+  t.ok(helper.includes('ExecStart=/opt/hyperscape/helper/hyperscape-helper helper') && /^ReadWritePaths=.* \/opt\/hyperscape\/helper$/m.test(helper), 'the helper may write its own binary, to update')
   const ok = /\^pear:\/\/\[a-z0-9\]\+\$/.test(install)
   t.ok(ok, 'only a pear:// link is accepted')
 })
@@ -205,8 +207,8 @@ test('helper-install.sh --purge: lists only; with --yes stops the services, purg
     const child = spawn(bash, ['-c', `PATH="$(cd "$0" && pwd):$PATH" bash "$1" "\${@:2}"`, bin, script, ...args], { env: { ...process.env, ...env } })
     child.on('exit', resolve)
   })
-  const calls = () => { const c = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []; fs.rmSync(log, { force: true }); return c.map((l) => l.replace(/\S*engine\/cli\.js/, 'cli.js')) }
-  const purge = 'sudo -u hyperscape -H node cli.js purge --helper'
+  const calls = () => { const c = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []; fs.rmSync(log, { force: true }); return c }
+  const purge = 'sudo -u hyperscape -H /opt/hyperscape/helper/hyperscape-helper purge --helper'
   t.is(await run({}, '--purge'), 0)
   t.alike(calls(), [`${purge}`], 'a dry run: no service stopped')
   t.is(await run({}, '--purge', '--yes'), 0)

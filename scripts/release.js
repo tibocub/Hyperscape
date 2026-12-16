@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // npm run release -- <build> [<build> ...] [--out <dir>] [--mac-arch arm64|x64]
-// A build is a Windows folder, Hyperscape.AppImage, a macOS .zip or Hyperscape.apk (the signed Android release).
+// A build is a Windows folder, Hyperscape.AppImage, a macOS .zip, Hyperscape.apk (the signed Android release), or
+// a standalone helper (Hyperscape-Helper-Linux, -Windows.exe, -macOS: the release workflow's), which updates from here.
 // by-arch/<platform>-<arch>/app is the layout pear-runtime's updater looks for (`pear build` makes it; done here because Windows ships a folder).
 
 import fs from 'fs'
@@ -9,6 +10,12 @@ import { execFileSync } from 'child_process'
 import { fileURLToPath } from 'url'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+// the helper binaries as the release workflow names them; in the release folder, the name engine/updater.js asks for
+const HELPERS = /** @type {Record<string, [string, string]>} */ ({
+  'Hyperscape-Helper-Linux': ['linux-x64', 'hyperscape-helper'],
+  'Hyperscape-Helper-Windows.exe': ['win32-x64', 'hyperscape-helper.exe'],
+  'Hyperscape-Helper-macOS': ['darwin-arm64', 'hyperscape-helper']
+})
 
 /**
  * The folder `pear stage` takes: each build under by-arch/<platform>-<arch>/app.
@@ -20,6 +27,13 @@ export function releaseFolder (builds, { out = path.join(ROOT, 'out', 'release')
   const dir = path.join(out, pkg.name + '-' + pkg.version)
   fs.rmSync(dir, { recursive: true, force: true })
   for (const build of builds) {
+    const helper = HELPERS[path.basename(build)]
+    if (helper) {
+      const app = path.join(dir, 'by-arch', helper[0], 'app')
+      fs.mkdirSync(app, { recursive: true })
+      fs.copyFileSync(build, path.join(app, helper[1]))
+      continue
+    }
     const folder = fs.statSync(build).isDirectory()
     const host = folder ? 'win32-x64' : build.endsWith('.AppImage') ? 'linux-x64' : build.endsWith('.zip') ? 'darwin-' + macArch : build.endsWith('.apk') ? 'android-arm64' : null
     if (!host) throw new Error('not a Hyperscape build: ' + build)

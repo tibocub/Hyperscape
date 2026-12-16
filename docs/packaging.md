@@ -98,8 +98,12 @@ What the CI build is, and is not:
 4. **Make the release folder** (on the PC):
 
    ```bash
-   npm run release -- out/dist/win-unpacked ../Hyperscape.AppImage ../Hyperscape-Android.apk
+   npm run release -- out/dist/win-unpacked ../Hyperscape.AppImage ../Hyperscape-Android.apk ../Hyperscape-Helper-*
    ```
+
+   The helpers (`Hyperscape-Helper-Linux`, `-Windows.exe`, `-macOS`) are the ones on the version's GitHub release
+   (`gh release download v0.0.6 -p "Hyperscape-Helper-*"`, or the browser), under those names. They are what running
+   helpers [update themselves](helper.md#updates) from: left out, helpers stay on their version.
 
    It makes `out/release/hyperscape-<version>/` and prints the next command. A release can also carry one OS only: the other OS keeps its previous version.
 5. **Stage** it on the channel. Try it first with `--dry-run`, which shows what would change:

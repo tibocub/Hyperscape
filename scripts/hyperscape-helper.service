@@ -6,15 +6,16 @@ Wants=network-online.target
 
 [Service]
 User=hyperscape
-WorkingDirectory=/opt/hyperscape/Hyperscape
-ExecStart=/usr/bin/env node engine/cli.js helper
+WorkingDirectory=/opt/hyperscape/helper
+ExecStart=/opt/hyperscape/helper/hyperscape-helper helper
 Restart=on-failure
 RestartSec=10
 # SIGTERM closes the engine cleanly (its data written); a minute at most
 TimeoutStopSec=60
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/var/lib/hyperscape
+# its own folder too: it replaces its binary when it updates
+ReadWritePaths=/var/lib/hyperscape /opt/hyperscape/helper
 PrivateTmp=true
 
 [Install]
