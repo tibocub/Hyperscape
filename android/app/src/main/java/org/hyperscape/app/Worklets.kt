@@ -10,7 +10,7 @@ import to.holepunch.bare.kit.Worklet
 import java.io.ByteArrayOutputStream
 
 // A Bare worklet spoken to in JSON lines. Create and send on the main thread; messages arrive on it.
-class Bare(context: Context, bundle: String, args: List<String>, private val onMessage: (JSONObject) -> Unit) {
+class Bare(context: Context, bundle: String, args: List<String>, var onMessage: (JSONObject) -> Unit) {
   private val worklet = Worklet(context)
   private val scope = MainScope()
   private val outbox = Channel<ByteArray>(Channel.UNLIMITED)

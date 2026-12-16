@@ -39,6 +39,8 @@ android {
 
   // No debug-key fallback: an update must carry the same signature forever.
   buildTypes {
+    // -Psuffix=.test: a second install beside the person's own, to test with without touching its identity
+    debug { applicationIdSuffix = project.findProperty('suffix') ?: "" }
     release { signingConfig = signingConfigs.release.storeFile ? signingConfigs.release : null }
   }
 
@@ -59,4 +61,6 @@ dependencies {
   implementation "com.github.holepunchto.bare-kit-kotlin:bare-kit-kotlin:v0.2.10"
   implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
   implementation "androidx.webkit:webkit:1.12.1"
+  implementation "com.journeyapps:zxing-android-embedded:4.3.0" // the QR scanner, as in swarmwire-mobile
+  implementation "androidx.core:core:1.13.1" // ContextCompat, which the scanner expects the app to provide
 }

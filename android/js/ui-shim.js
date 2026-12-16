@@ -48,6 +48,7 @@
   }
   // A phone has no window to close and no tray to stay in
   addEventListener('DOMContentLoaded', () => {
+    for (const el of document.querySelectorAll('[data-phone]')) el.hidden = false
     const group = document.querySelector('[data-tray]')?.parentElement
     if (group) group.style.display = 'none'
     if (group?.previousElementSibling) group.previousElementSibling.style.display = 'none'

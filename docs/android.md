@@ -25,6 +25,20 @@ Video fullscreen is `WebChromeClient.onShowCustomView` (turns with the sensor; B
 space or on one folder (its menu). Checked on a phone: folder upload, viewer, video play/seek/fullscreen from a peer, download
 to a folder, sync of one folder (a file dropped in it appeared), open-with; not checked: Show in folder, Android 10, live two-way sync on FUSE storage.
 
+## Scanning, links and joining
+
+`MainActivity` scans with ZXing (`op: 'scan'`) and passes a tapped `hyperscape://` link to the worklet (`t: 'link'`,
+held until the page says `hello`); see [links.md](links.md#on-the-phone). "Join with a code" does what desktop's does,
+in the one worklet: the engine is closed, its folder moved aside, a new one started with the code; a failure puts the old
+one back. `filesDir/joining` marks a join under way, so one cut short by Android is undone at the next start.
+
+One engine per process (`Running`): Android can destroy the activity and make a new one while `KeepAlive` holds the
+process, and a second engine would find the first one's files locked. The new activity takes over the running one
+(`t: 'reopened'`), which closes its tabs.
+
+`./gradlew assembleDebug -Psuffix=.test` installs beside your own app, to test with without touching its identity.
+`node android/test/pair.mjs` then plays the other device of a join over adb.
+
 ## Build and run
 
 You need Node, a JDK 17+, the Android SDK (platform 36, build-tools 36.0.0) and NDK 26.1, with the siblings checked out as

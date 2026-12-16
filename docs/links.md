@@ -37,10 +37,12 @@ One-time. The device that made the code is asked before anything is shared: it s
 six-digit code, the other shows the same six (derived from its device key and the code, by hypergraph). Allow,
 Refuse or no answer in 60 s: refused and timed-out codes are spent. A QR lives 2 minutes, a typed code 10.
 
-## For the phone
+## On the phone
 
-The Android shell scans a QR (or takes a tapped link) and calls `links.parse`, then the engine call of the kind:
-`init { joinCode: <link> }` for `device`, the join calls above for the others. The scanner is not built here.
+"Scan a QR code" (the menu, or the Devices window) reads a code with the camera; a `hyperscape://` link tapped in
+another app, or read by the phone's own camera app, opens Hyperscape too. Both go through the same handling as a
+pasted link, except that a device, contact or invite link is confirmed first: anyone can make one, and a web page
+can launch it.
 
 ## Settings
 

@@ -98,7 +98,6 @@ code, basically like a visual markdown editor + code-less configurable widgets s
 
 ### Android
 
-- embed a QR code scanner
 - unify the look and feel with the desktop version
 - touch controls: more layouts to start from, and sharing a layout with other players
 - play Hyperdoom's and Hypersm64's games with a real gamepad plugged into the phone (the engines now read gamepads; untested)

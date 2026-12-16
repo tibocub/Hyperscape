@@ -314,6 +314,7 @@ for (const b of /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySele
 for (const b of /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-qr]'))) b.onclick = () => send('settings', { qr: b.dataset.qr === 'on' })
 for (const b of /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-tray]'))) b.onclick = () => send('settings', { tray: b.dataset.tray === 'on' })
 $('m-open').onclick = () => { closeMenus(); toAddress() }
+$('m-scan').onclick = () => { closeMenus(); send('scan') }
 $('m-config').onclick = () => { closeMenus(); openConfig() }
 $('m-new').onclick = () => { closeMenus(); openIdentities(true) }
 $('m-ids').onclick = () => { closeMenus(); openIdentities() }
@@ -566,6 +567,7 @@ frame.onPair((d) => {
 })
 
 $('dv-join').onclick = () => joinForm('')
+$('dv-scan').onclick = () => send('scan')
 
 /** @param {string} [prefill] */
 function joinForm (prefill = '') {

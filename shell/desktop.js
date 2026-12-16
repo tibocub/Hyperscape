@@ -23,6 +23,13 @@ export function createDesktop ({ rpc, icons, change, log = () => {}, kept = () =
   /** @param {string} key */
   const iconOf = (key) => icons().find((i) => i.key === key)
 
+  // The engine lists an installed site by the key it opens as (a forum app's instance). Added by follow() before the
+  // icon that opens it knew that key, it is a second icon of the same site: dropped.
+  function dedupe () {
+    const twins = icons().filter((i) => i.kind === 'installed' && icons().some((o) => o.id !== i.id && o.site === i.key && o.key !== i.key))
+    for (const i of twins) change(remove(icons(), i.id))
+  }
+
   /** @param {string} key a site's @param {boolean} on keep a copy here, or let it go */
   function keepSite (key, on) {
     const engine = rpc()
@@ -31,6 +38,7 @@ export function createDesktop ({ rpc, icons, change, log = () => {}, kept = () =
       .then((site) => {
         const icon = iconOf(key)
         if (icon && (icon.kind === 'installed') === on) change(upsert(icons(), { id: icon.id, kept: on, site }))
+        dedupe()
         kept()
       }, (/** @type {Error} */ err) => log('could not ' + (on ? 'install ' : 'uninstall ') + key + ': ' + err.message))
   }
@@ -49,6 +57,7 @@ export function createDesktop ({ rpc, icons, change, log = () => {}, kept = () =
   async function follow () {
     const r = await rpc().request('site.installed').catch(() => null)
     if (!r) return
+    dedupe()
     for (const s of /** @type {Array<{ key: string, title: string }>} */ (r.sites)) {
       const icon = icons().find((i) => i.key === s.key || i.site === s.key)
       if (icon?.kind === 'installed') continue

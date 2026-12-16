@@ -38,6 +38,7 @@ import androidx.webkit.ServiceWorkerClientCompat
 import androidx.webkit.ServiceWorkerControllerCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.google.zxing.integration.android.IntentIntegrator
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -54,19 +55,28 @@ private fun csp(port: Int) = "$CSP_BASE; img-src 'self' data: blob: http://127.0
 private const val PICK = 7 // request code of the file picker
 private const val PICK_PATHS = 8 // the Files app's folder or files picker (real paths)
 
+// One engine per process, whatever Android does with the activity (the foreground service keeps the process when the
+// activity is destroyed): a second engine would find the first one's files locked.
+private object Running {
+  var host: Bare? = null
+  var updater: Bare? = null
+  var media: MediaServer? = null
+  var ask: (String, String, String?) -> JSONObject? = { _, _, _ -> null }
+  val nextId = AtomicInteger(1) // ids stay unique for the host across activities
+}
+
 class MainActivity : Activity() {
   private lateinit var root: FrameLayout
   private lateinit var media: MediaServer
   private lateinit var ui: WebView
   private lateinit var host: Bare
-  private var updater: Bare? = null
   private var uiReply: androidx.webkit.JavaScriptReplyProxy? = null
   private val sites = HashMap<Int, Site>()
   private var current = 0
   private var bars = 0
   private var cover = false
 
-  private val nextId = AtomicInteger(1)
+  private val nextId get() = Running.nextId
   private val uiCalls = HashMap<Int, Int>() // our id -> the page's
   private val siteCalls = HashMap<Int, Pair<Int, Int>>() // our id -> (tab, the page's)
   private val serving = ConcurrentHashMap<Int, CompletableFuture<JSONObject>>()
@@ -98,6 +108,13 @@ class MainActivity : Activity() {
     startHost()
     startUi()
     startUpdater()
+    // not again when Android restores the app from recents with the link it once started with
+    if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openLink(intent)
+  }
+
+  private fun openLink(intent: Intent) {
+    val link = intent.dataString ?: return
+    if (intent.action == Intent.ACTION_VIEW && link.startsWith("hyperscape://")) host.send(JSONObject().put("t", "link").put("text", link))
   }
 
   private fun text(asset: String) = assets.open(asset).bufferedReader().use { it.readText() }
@@ -109,23 +126,34 @@ class MainActivity : Activity() {
     // a proxy set on the phone must not take the media server's loopback address (the WebViews reach nothing else)
     if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.PROXY_OVERRIDE))
       androidx.webkit.ProxyController.getInstance().setProxyOverride(androidx.webkit.ProxyConfig.Builder().addDirect().build(), { it.run() }, {})
-    media = MediaServer(::ask)
+    Running.ask = ::ask
+    media = Running.media ?: MediaServer { key, path, range -> Running.ask(key, path, range) }.also { Running.media = it }
     mediaPort = media.port
-    host = Bare(this, "host.bundle",
+    val running = Running.host
+    if (running != null) {
+      host = running
+      host.onMessage = ::heard
+      host.send(JSONObject().put("t", "reopened")) // the views of its tabs went with the last activity
+      return
+    }
+    host = Bare(applicationContext, "host.bundle",
       listOf(filesDir.path, cacheDir.path, BuildConfig.VERSION_NAME, Build.MODEL, bootstrap, text("preset.json"), media.port.toString())) { heard(it) }
+    Running.host = host
   }
 
   private fun startUpdater() {
     val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     val upgrade = (if (debug) intent.getStringExtra("upgrade") else null) ?: BuildConfig.UPGRADE
     if (upgrade.isEmpty()) return
+    Running.updater?.let { it.onMessage = ::updated; return }
     val bootstrap = if (debug) intent.getStringExtra("bootstrap") ?: "" else ""
     val delay = if (debug) intent.getStringExtra("delay") ?: "" else ""
-    updater = Bare(this, "updater.bundle",
-      listOf(filesDir.path, BuildConfig.VERSION_NAME, upgrade, bootstrap, delay)) { m ->
-      Log.i("Hyperscape", "updater: $m")
-      if (m.getString("t") == "update") host.send(m)
-    }
+    Running.updater = Bare(applicationContext, "updater.bundle", listOf(filesDir.path, BuildConfig.VERSION_NAME, upgrade, bootstrap, delay), ::updated)
+  }
+
+  private fun updated(m: JSONObject) {
+    Log.i("Hyperscape", "updater: $m")
+    if (m.getString("t") == "update") host.send(m)
   }
 
   private fun startUi() {
@@ -154,6 +182,12 @@ class MainActivity : Activity() {
   private var chosen: ValueCallback<Array<Uri>>? = null
   override fun onActivityResult(request: Int, result: Int, data: Intent?) {
     if (request == PICK_PATHS) return pickedPaths(result, data)
+    if (request == IntentIntegrator.REQUEST_CODE) {
+      val text = IntentIntegrator.parseActivityResult(request, result, data)?.contents
+      scanning?.let { if (text == null) nativeReply(it, null, "cancelled") else nativeReply(it, text) }
+      scanning = null
+      return
+    }
     if (request != PICK) return super.onActivityResult(request, result, data)
     val uris = if (result != RESULT_OK || data == null) null
       else data.clipData?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } } ?: data.data?.let { arrayOf(it) }
@@ -170,6 +204,7 @@ class MainActivity : Activity() {
   // ---- the Files app's pickers and apps. The engine works on real paths, so a picked file or folder has to be one:
   // "all files" access lets it read and write them, and the system picker's answer is turned back into a path.
   private var picking: Pair<Int, String>? = null
+  private var scanning: Int? = null
 
   private fun nativeReply(id: Int, result: Any?, error: String? = null) {
     val m = JSONObject().put("t", "nativeReply").put("id", id)
@@ -202,6 +237,11 @@ class MainActivity : Activity() {
           val intent = if (m.getString("kind") == "folder") Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             else Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
           startActivityForResult(intent, PICK_PATHS)
+        }
+        "scan" -> {
+          scanning = id
+          IntentIntegrator(this).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE).setPrompt("Scan a Hyperscape QR code")
+            .setBeepEnabled(false).setOrientationLocked(false).initiateScan() // it asks for the camera itself
         }
         "open" -> {
           val file = File(m.getString("path"))
@@ -453,7 +493,7 @@ class MainActivity : Activity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    if (intent.action != "installed") return
+    if (intent.action != "installed") return openLink(intent)
     val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
     if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
       @Suppress("DEPRECATION") val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
@@ -474,6 +514,13 @@ class MainActivity : Activity() {
       current != 0 -> host.send(JSONObject().put("t", "desktop"))
       else -> moveTaskToBack(true) // stay running: this device keeps serving
     }
+  }
+
+  // the engine stays (Running); this activity's pages must not go on running without it
+  override fun onDestroy() {
+    for (site in sites.values) site.view.destroy()
+    if (::ui.isInitialized) ui.destroy()
+    super.onDestroy()
   }
 
   // Shortcut for the prototype: nothing is served while the app is away (a foreground service would).

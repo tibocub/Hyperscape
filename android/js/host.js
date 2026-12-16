@@ -31,23 +31,40 @@ fs.rmSync(serveDir, { recursive: true, force: true })
 fs.mkdirSync(serveDir, { recursive: true })
 
 // ---- engine
-const [near, far] = pair()
-start(far)
-const rpc = connect(near, { onEvent })
-const ready = rpc.request('init', {
-  dir: path.join(filesDir, 'engine'),
-  projects: path.join(filesDir, 'projects'),
-  deviceName,
-  waitOnline: false, // ready now: what is held here opens at once, the swarm is joined meanwhile
-  bootstrap: bootstrap ? bootstrap.split(',').map((b) => { const [host, port] = b.split(':'); return { host, port: Number(port) } }) : undefined
-}).then(async (up) => {
-  // friends' conversations are Chat's, as on desktop
-  const chat = preset.find((p) => p.id === 'preset:chat')?.key
-  if (chat) await rpc.request('apps.set', { chat })
-  log('engine ready')
-  return up
-})
-ready.catch((err) => log('engine init failed: ' + err.stack))
+const engineDir = path.join(filesDir, 'engine')
+// Names the folder moved aside while a join runs. Still there at start: the app was killed mid-join, so it goes back.
+const joinMarker = path.join(filesDir, 'joining')
+if (fs.existsSync(joinMarker)) {
+  const aside = fs.readFileSync(joinMarker, 'utf-8')
+  if (aside && fs.existsSync(aside)) {
+    fs.rmSync(engineDir, { recursive: true, force: true })
+    fs.renameSync(aside, engineDir)
+  }
+  fs.rmSync(joinMarker)
+}
+let rpc, ready
+function startEngine (more = {}) {
+  const [near, far] = pair()
+  start(far)
+  const conn = rpc = connect(near, { onEvent })
+  ready = conn.request('init', {
+    dir: engineDir,
+    projects: path.join(filesDir, 'projects'),
+    deviceName,
+    waitOnline: false, // ready now: what is held here opens at once, the swarm is joined meanwhile
+    bootstrap: bootstrap ? bootstrap.split(',').map((b) => { const [host, port] = b.split(':'); return { host, port: Number(port) } }) : undefined,
+    ...more
+  }).then(async (up) => {
+    // friends' conversations are Chat's, as on desktop
+    const chat = preset.find((p) => p.id === 'preset:chat')?.key
+    if (chat) await conn.request('apps.set', { chat })
+    log('engine ready')
+    return up
+  })
+  ready.catch((err) => log('engine init failed: ' + err.stack))
+  return ready
+}
+startEngine()
 
 // ---- desktop and tabs (saved like shell.json)
 const file = path.join(filesDir, 'shell.json')
@@ -72,6 +89,8 @@ let bars = 0
 let cover = false
 let update = null
 let identity = null
+let joined = null
+let joining = false
 let notes = { items: [], unread: { total: 0, byApp: {}, byPlace: {} }, apps: [] }
 ready.then((up) => { identity = up?.identity || null; push(); refresh() }).catch(() => {})
 
@@ -89,7 +108,7 @@ function snapshot () {
     identities: [{ id: 'main', name: 'Main', current: true, anonymous: false }],
     i2p: null,
     note: null,
-    joined: null,
+    joined,
     version,
     update: update?.version || null,
     open: tabs.length - 1,
@@ -176,10 +195,64 @@ async function openKey (key, query = '', name = null) {
     out({ t: 'view', cmd: 'create', tab: tab.id, key: site.key, dynamic: site.dynamic, query, controls: site.manifest.controls || null })
     layout()
   } catch (err) {
-    Object.assign(tab, { status: 'error', error: (err.code === 'NOT_AVAILABLE' ? 'Nobody serving this site is online.' : err.message) + ' (' + (err.code || 'ERROR') + ')' })
+    Object.assign(tab, { status: 'error', error: (err.code === 'NOT_AVAILABLE' ? 'Nobody serving this site is online.'
+      // known to this identity, its content not here yet: right after joining, until a device holding it is online
+      : err.code === 'NOT_FOUND' && /not a site|never arrived/.test(err.message) ? 'Not on this phone yet: leave Hyperscape open on a device that has it, then try again.'
+      : err.message) + ' (' + (err.code || 'ERROR') + ')' })
     log('open ' + key.slice(0, 8) + ': ' + err.code + ' ' + err.message)
   }
   push()
+}
+
+// Another device's identity in place of this one's, as desktop's join (shell/main.js): the old folder is kept aside.
+async function join (code) {
+  joining = true
+  const aside = engineDir + '-before-join-' + new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')
+  for (const t of tabs.slice(1)) closeTab(t.id)
+  await rpc.request('close').catch(() => {})
+  fs.writeFileSync(joinMarker, aside)
+  fs.renameSync(engineDir, aside)
+  let said = 'joined'
+  let up
+  try {
+    up = await startEngine({ joinCode: code, joinTimeout: 60000 })
+    log("joined another device's identity; the one before is in " + aside)
+  } catch (e) {
+    said = e.message + ' (' + (e.code || 'ERROR') + ')'
+    log('could not join: ' + said)
+    await rpc.request('close').catch(() => {})
+    fs.rmSync(engineDir, { recursive: true, force: true })
+    fs.renameSync(aside, engineDir)
+    up = await startEngine()
+  }
+  fs.rmSync(joinMarker)
+  sites.clear()
+  grants.clear()
+  identity = up.identity
+  joined = { said, n: (joined?.n || 0) + 1 }
+  joining = false
+  data.desktop.icons = data.desktop.icons.map((i) => ({ ...i, kept: false }))
+  for (const i of data.desktop.icons) if (i.key && i.kind === 'installed') desktop.keepSite(i.key, true)
+  desktop.follow()
+  push()
+  refresh()
+}
+
+// A link scanned or tapped in another app: anyone can make one, so what acts for the person is asked first.
+const ASKS = {
+  device: ['Join another identity?', 'This phone would become a device of the identity that made this link. Continue only if you made it yourself.'],
+  contact: ['Add this contact?', 'They will see your identity and your request.'],
+  invite: ['Accept this invite?', 'Its members will see your identity.']
+}
+async function external (text) {
+  try {
+    await ready
+    const kind = (await rpc.request('links.parse', { text }).catch(() => null))?.kind
+    if (ASKS[kind] && !(await dialog(...ASKS[kind], 'Continue', 'Cancel'))) return
+    await openAddress(text)
+  } catch (e) {
+    out({ t: 'say', title: 'Hyperscape', detail: e.message })
+  }
 }
 
 // Any kind of link, from the address bar: an address opens, a device pairs, the others do what they are for.
@@ -208,7 +281,17 @@ async function openAddress (input) {
 async function ui (op, a) {
   const tab = tabOf(current)
   switch (op) {
-    case 'hello': return snapshot()
+    case 'hello':
+      // a link that started the app: the page is up to show what it does
+      if (pendingLink) external(pendingLink)
+      greeted = true
+      pendingLink = null
+      return snapshot()
+    case 'scan': {
+      const text = await native('scan').catch((err) => { if (err.message !== 'cancelled') throw err })
+      if (text) external(text)
+      return true
+    }
     case 'bars': bars = a.height; return layout()
     case 'cover': cover = !!a.full; layout(); return push() // the bell's list is drawn from a state, only while open
     case 'open': return openAddress(a.input)
@@ -246,7 +329,11 @@ async function ui (op, a) {
     case 'folders.list': return folderGrants.list()
     case 'folders.forget': folderGrants.forget(a.key, a.dir); return folderGrants.list()
     case 'i2p.settings': return null
-    case 'devices.join': throw LATER('Joining another device')
+    case 'devices.join':
+      if (typeof a.code !== 'string' || !a.code.trim()) throw new Error('Paste the code first.')
+      if (joining) throw new Error('Already joining.')
+      join(a.code.trim()).catch((err) => log('join: ' + err.stack))
+      return true
   }
   if (desktop.has(op)) return desktop.run(op, a)
   if (ops.has(op)) return ops.run(op, a)
@@ -416,7 +503,16 @@ const reply = (id, promise) => promise.then(
   (result) => out({ t: 'reply', id, result: toWire(result ?? null) }),
   (err) => out({ t: 'reply', id, error: { code: err.code || 'ERROR', message: err.message, folder: err.folder } }))
 
+let greeted = false
+let pendingLink = null
 function heard (m) {
+  // a new activity on this same engine: it has a new page and no site views
+  if (m.t === 'reopened') {
+    greeted = false
+    for (const t of tabs.slice(1)) closeTab(t.id)
+    return
+  }
+  if (m.t === 'link') return greeted ? external(m.text) : (pendingLink = m.text)
   if (m.t === 'ui') return reply(m.id, ui(m.op, m.args || {}))
   if (m.t === 'site') return reply(m.id, siteCall(m.tab, m.channel, fromWire(m.msg)))
   if (m.t === 'serve') return serve(m.id, m.key, m.path, m.range)

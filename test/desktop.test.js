@@ -33,6 +33,17 @@ test('a copy that could not be made is not marked kept, and is said', async (t) 
   t.ok(s.state.logs[0].includes('could not install k1: nobody has it'))
 })
 
+test('the icon follow() added for a site already on the desktop goes once that icon knows its key', async (t) => {
+  const forum = { id: 'app', key: 'app', title: 'Forum', kind: 'installed', col: 0, row: 0 }
+  const s = setup([forum], { 'site.installed': () => ({ sites: [{ key: 'inst', title: 'Forum' }], uninstalled: [] }), 'site.open': (p) => ({ key: p.key === 'app' ? 'inst' : p.key }), 'site.keep': () => ({}), 'site.close': () => ({}) })
+  await s.d.follow()
+  await s.d.keepSite('app', true)
+  await settle()
+  t.alike(s.state.icons.map((i) => i.id), ['app'])
+  await s.d.follow()
+  t.alike(s.state.icons.map((i) => i.id), ['app'], 'not added again')
+})
+
 test('the star makes a bookmark and takes it away, but never takes an installed app away', (t) => {
   const s = setup([{ id: 'a', key: 'a', title: 'A', kind: 'installed' }])
   t.is(s.d.bookmark({ key: 'a', title: 'A' }), false)
