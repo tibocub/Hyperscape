@@ -150,6 +150,11 @@ test('helper: an app it keeps gets a new version within 30 s, no restart, and se
   t.is(await read('sub/page.html'), 'p1', 'a file nobody read, kept whole')
 })
 
+// the command test runs without I2P: this is the part only I2P loads, whose Node modules Bare needs mapped
+test('the helper\'s I2P router supervisor loads', async (t) => {
+  t.ok((await import('../shell/router.js')).Router)
+})
+
 test('helper command: writes its config file, reads it again when it changes, stops on a signal', async (t) => {
   t.timeout(120000)
   const dir = tmpDir(t, 'h')
