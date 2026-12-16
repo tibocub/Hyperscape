@@ -1,5 +1,6 @@
 pluginManagement {
-  repositories { google(); mavenCentral() }
+  // the portal too: Maven Central now and then fails to serve the Kotlin plugin to CI runners
+  repositories { google(); mavenCentral(); gradlePluginPortal() }
 }
 dependencyResolutionManagement {
   repositories {
