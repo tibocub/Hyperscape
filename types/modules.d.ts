@@ -86,3 +86,8 @@ declare module 'localdrive' {
   export = Localdrive
 }
 declare module 'sodium-universal' // hypergraph's lib/i2p uses it
+
+// Bare only: a file next to the module, embedded by bare-build and unpacked when asked for (engine/standalone.js).
+interface ImportMeta {
+  asset (specifier: string): string
+}

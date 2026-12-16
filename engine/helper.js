@@ -25,7 +25,7 @@ const unanswered = (err) => err.code === 'INVITE_INVALID' && /answered within/.t
  * @param {object} opts
  * @param {import('./protocol.js').Rpc} opts.rpc its engine
  * @param {string} opts.dir the engine folder
- * @param {string} opts.preset shell/preset.json: the official apps
+ * @param {Array<{ key?: string }>} opts.preset shell/preset.json: the official apps
  * @param {(line: string) => void} [opts.log]
  * @param {number} [opts.tick]
  * @param {number} [opts.summary]
@@ -153,9 +153,7 @@ export function helper ({ rpc, dir, preset, log = console.log, tick = TICK, summ
   function wanted () {
     const keys = new Set(config.seed)
     if (config.apps === 'official') {
-      try {
-        for (const p of JSON.parse(fs.readFileSync(preset, 'utf-8'))) if (p.key) keys.add(p.key)
-      } catch (err) { once('preset', `apps: can't read ${preset} (${/** @type {Error} */ (err).message})`) }
+      for (const p of preset) if (p.key) keys.add(p.key)
     }
     return keys
   }

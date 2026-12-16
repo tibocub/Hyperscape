@@ -8,8 +8,9 @@
     "maxNodeModuleJsDepth": 0,
     "target": "ES2022",
     "lib": ["ES2024"],
-    "module": "node16",
-    "moduleResolution": "node16",
+    "module": "nodenext",
+    "resolveJsonModule": true,
+    "moduleResolution": "nodenext",
     "types": ["node"],
     "paths": { "hypergraph/lib/*": ["./node_modules/hypergraph/dist/types/*"] }
   },

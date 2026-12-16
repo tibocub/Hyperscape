@@ -60,7 +60,7 @@ test('helper: joins from a link once, remembers it, a used link is refused once;
   const link = (await a.rpc.request('circles.invite', { key: ring.key })).link
   const h = await engine(t)
   const l = lines()
-  const hp = helper({ rpc: h.rpc, dir: h.dir, preset: '', log: l.log, tick: 3600000 })
+  const hp = helper({ rpc: h.rpc, dir: h.dir, preset: [], log: l.log, tick: 3600000 })
   t.teardown(() => hp.close())
   await hp.apply(config({ join: [link], name: 'Helper (box)' }))
   t.ok(l.has(/^joined "Family"$/), l.out.join(' | '))
@@ -73,7 +73,7 @@ test('helper: joins from a link once, remembers it, a used link is refused once;
   // real one when the share is set (about 1 GB here, so the disk needs 3 GB free).
   const FREE = 3e9
   const rpc2 = { request: async (m, a) => { const r = await h2.rpc.request(m, a); if (m === 'holding.get') r.free = FREE - drift; return r } }
-  const hp2 = helper({ rpc: rpc2, dir: h2.dir, preset: '', log: l2.log, tick: 3600000 })
+  const hp2 = helper({ rpc: rpc2, dir: h2.dir, preset: [], log: l2.log, tick: 3600000 })
   t.teardown(() => hp2.close())
   await hp2.apply(config({ join: [link, 'hg:nonsense'] }))
   t.is(l2.out.filter((x) => x.startsWith('refused:')).length, 2, l2.out.join(' | '))
@@ -100,7 +100,7 @@ test('helper: B writes to A while A is offline; A reads it with only the helper 
   const ring = await a.rpc.request('circles.create', { name: 'AB' })
   await b.rpc.request('circles.join', { link: (await a.rpc.request('circles.invite', { key: ring.key })).link })
   const h = await engine(t)
-  const hp = helper({ rpc: h.rpc, dir: h.dir, preset: '', log: () => {}, tick: 2000 })
+  const hp = helper({ rpc: h.rpc, dir: h.dir, preset: [], log: () => {}, tick: 2000 })
   t.teardown(() => hp.close())
   const { key } = await b.rpc.request('site.publish', { folder: siteFolder(t, { manifest: APP }) })
   await hp.apply(config({ join: [(await a.rpc.request('circles.invite', { key: ring.key })).link], seed: [key] }))
@@ -126,11 +126,9 @@ test('helper: an app it keeps gets a new version within 30 s, no restart, and se
   const folder = siteFolder(t, { files: { 'index.html': '<h1>v1</h1>', 'big.bin': 'x'.repeat(300 * 1024), 'sub/page.html': 'p1' } })
   const owner = await engine(t)
   const { key } = await owner.rpc.request('site.publish', { folder })
-  const presetFile = path.join(tmpDir(t, 'preset'), 'preset.json')
-  fs.writeFileSync(presetFile, JSON.stringify([{ id: 'preset:x', key }]))
   const h = await engine(t)
   const l = lines()
-  const hp = helper({ rpc: h.rpc, dir: h.dir, preset: presetFile, log: l.log, tick: 1000 })
+  const hp = helper({ rpc: h.rpc, dir: h.dir, preset: [{ key }], log: l.log, tick: 1000 })
   t.teardown(() => hp.close())
   await hp.apply(config({ apps: 'official' }))
   t.ok(l.has(/^keeping Test site/), l.out.join(' | '))

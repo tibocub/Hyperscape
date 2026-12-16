@@ -4,7 +4,9 @@ import { EventEmitter } from 'events'
 import net from 'net'
 import { fileURLToPath } from 'url'
 
-const ENTRY = fileURLToPath(new URL('../router/process.js', import.meta.url))
+const SCRIPT = new URL('../router/process.js', import.meta.url)
+// inside the standalone helper there is no file to name: its `run` starts the binary itself and ignores the entry
+const ENTRY = SCRIPT.protocol === 'file:' ? fileURLToPath(SCRIPT) : ''
 const FIRST_BACKOFF = 1000
 const STEADY_MS = 60000 // a run this long resets the backoff
 const PORT_TAKEN = 3 // router/process.js's exit code when SAM can't listen on its port

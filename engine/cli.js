@@ -10,6 +10,13 @@ import { publish } from './publish.js'
 import { helper } from './helper.js'
 import { configFile, parse, merge, template } from './helper-config.js'
 import { plan, purge } from './purge.js'
+// imported, not read by path: the standalone helper has no files beside it
+import presets from '../shell/preset.json' with { type: 'json' }
+import i2pNodes from '../shell/i2p-bootstrap.json' with { type: 'json' }
+
+const standalone = !import.meta.url.startsWith('file:') // bare-build's single binary
+// shortcut: only the Linux x64 binary carries the router's addon (engine/standalone.js); add others with their builds
+const STANDALONE_ROUTER = process.platform === 'linux' && process.arch === 'x64'
 
 const USAGE = `usage:
   publish <folder>   publish a site folder (made the first time; same key after), then stay online
@@ -107,7 +114,6 @@ async function run (rpc) {
 // Watch the folder, not the file: editors replace the file on save.
 async function runHelper () {
   const file = opts.config || configFile()
-  const preset = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shell', 'preset.json')
   const read = () => {
     let text
     try { text = fs.readFileSync(file, 'utf-8') } catch {
@@ -134,13 +140,13 @@ async function runHelper () {
     }
   })
   const addon = new URL(`../router/prebuilds/${process.platform}-${process.arch}/i2pd.node`, import.meta.url) // not in git
-  const hasAddon = fs.existsSync(addon)
-  if (config.i2p === 'on' && !hasAddon) console.log(`i2p: off, no router addon at ${fileURLToPath(addon)} (docs/helper.md)`)
+  const hasAddon = standalone ? STANDALONE_ROUTER : fs.existsSync(addon)
+  if (config.i2p === 'on' && !hasAddon) console.log(`i2p: off, no router addon${standalone ? ' in this build' : ' at ' + fileURLToPath(addon)} (docs/helper.md)`)
   const router = config.i2p === 'on' && hasAddon && !process.env.HYPERSCAPE_NO_I2P ? await startRouter(config.dir, config.port) : null // tests: no router
-  const i2p = router ? { transport: 'dual', sam: { port: router.port, node: true, bootstrap: shippedNodes() } } : {}
+  const i2p = router ? { transport: 'dual', sam: { port: router.port, node: true, bootstrap: i2pNodes } } : {}
   await rpc.request('init', { dir: config.dir, bootstrap: opts.bootstrap, ...i2p })
   console.log(`helper ${(await rpc.request('contacts.me')).identity} in ${config.dir}`)
-  const h = helper({ rpc, dir: config.dir, preset })
+  const h = helper({ rpc, dir: config.dir, preset: presets })
   /** @type {ReturnType<typeof setTimeout> | null} */
   let timer = null
   const watcher = fs.watch(path.dirname(file), (event, name) => {
@@ -174,6 +180,22 @@ async function runHelper () {
   console.log('online; stop with Ctrl+C or systemctl stop')
 }
 
+/** @returns {Promise<import('../shell/router.js').Run>} the router as its own Bare process, from the source tree */
+async function runSidecar () {
+  const Sidecar = (await import('bare-sidecar')).default // left out of the standalone build (--defer): it carries a whole runtime
+  return (entry, args) => /** @type {import('../shell/router.js').RouterChild} */ (/** @type {unknown} */ (new Sidecar(entry, args)))
+}
+
+/** @returns {Promise<import('../shell/router.js').Run>} the standalone helper has no files to run: itself, as `router` */
+async function runSelf () {
+  const { spawn } = await import('child_process')
+  return (entry, args) => {
+    const child = spawn(process.execPath, ['router', ...args], { stdio: ['pipe', 'pipe', 'ignore'] })
+    child.stdout?.on('data', (d) => child.emit('data', d))
+    return /** @type {import('../shell/router.js').RouterChild} */ (/** @type {unknown} */ (Object.assign(child, { write: (/** @type {string} */ d) => child.stdin?.write(d) })))
+  }
+}
+
 // The helper's own I2P router (it runs no shell): in its engine folder, relaying with the app's cap.
 /**
  * @param {string} dir
@@ -181,14 +203,10 @@ async function runHelper () {
  */
 async function startRouter (dir, port) {
   const { Router } = await import('../shell/router.js')
-  const Sidecar = (await import('bare-sidecar')).default
-  const router = new Router({ dataDir: path.join(dir, 'i2p-router'), run: (entry, args) => /** @type {import('../shell/router.js').RouterChild} */ (/** @type {unknown} */ (new Sidecar(entry, args))), options: { bandwidth: 'O', share: 50, ...(port ? { port } : {}) } })
+  const run = standalone ? await runSelf() : await runSidecar()
+  const router = new Router({ dataDir: path.join(dir, 'i2p-router'), run, options: { bandwidth: 'O', share: 50, ...(port ? { port } : {}) } })
   router.on('state', (state, reason) => console.log(`i2p router: ${state}${reason ? ' (' + reason + ')' : ''}`))
   await router.start()
   return router
 }
 
-/** @returns {string[]} the DHT nodes inside I2P shipped with the app */
-function shippedNodes () {
-  try { return JSON.parse(fs.readFileSync(fileURLToPath(new URL('../shell/i2p-bootstrap.json', import.meta.url)), 'utf-8')) } catch { return [] }
-}

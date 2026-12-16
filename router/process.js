@@ -11,8 +11,10 @@ const ADDON = process.env.HB_ROUTER_ADDON
   ? pathToFileURL(process.env.HB_ROUTER_ADDON).href
   : new URL('./prebuilds/' + Bare.platform + '-' + Bare.arch + '/i2pd.node', import.meta.url).href
 
+// the standalone helper runs this by spawning itself, which gives no Bare.IPC: its stdin and stdout then
+const ipc = Bare.IPC || { write: (/** @type {string} */ d) => process.stdout.write(d), on: (/** @type {string} */ event, /** @type {(d?: unknown) => void} */ fn) => process.stdin.on(event, fn) }
 /** @param {object} msg */
-const say = (msg) => Bare.IPC.write(JSON.stringify(msg) + '\n')
+const say = (msg) => ipc.write(JSON.stringify(msg) + '\n')
 
 /** @type {{ start (o: object): void, stop (): void, status (): { sam?: boolean } }} */
 let i2pd
@@ -41,5 +43,5 @@ function end () {
   i2pd.stop()
   Bare.exit(0) // i2pd's own threads may still be winding down; this process owns them
 }
-Bare.IPC.on('data', (d) => { if (String(d).includes('stop')) end() })
-Bare.IPC.on('end', end)
+ipc.on('data', (d) => { if (String(d).includes('stop')) end() })
+ipc.on('end', end)

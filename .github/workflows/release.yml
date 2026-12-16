@@ -140,6 +140,24 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "uninstaller exit $($p.ExitCode)" }
           Start-Sleep -Seconds 3
           foreach ($f in @($dir) + $lnk) { if (Test-Path $f) { throw "left behind: $f" } }
+      # one file, from the same checkout as the app above, so both carry the same engine (scripts/build-helper.js)
+      - name: standalone helper
+        if: runner.os == 'Linux'
+        working-directory: Hyperscape
+        run: |
+          npm run build:helper
+          cp out/helper/linux-x64/hyperscape-helper "$RUNNER_TEMP/Hyperscape-Helper-Linux"
+          # it starts from a folder with nothing beside it; no I2P and a dead bootstrap: CI joins no network
+          cd "$RUNNER_TEMP"
+          HYPERSCAPE_NO_I2P=1 timeout -s INT 60 ./Hyperscape-Helper-Linux --dir "$RUNNER_TEMP/helper-data" --config "$RUNNER_TEMP/helper.conf" --bootstrap 127.0.0.1:1 > helper.log 2>&1 || true
+          cat helper.log
+          grep -q 'online; stop with' helper.log
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: Hyperscape-Helper-Linux
+          path: ${{ runner.temp }}/Hyperscape-Helper-Linux
+          if-no-files-found: error
       # the names people see on the release: the platform in them, for someone who only wants "the Windows one"
       - name: name it
         working-directory: Hyperscape/out/dist
