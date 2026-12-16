@@ -1,10 +1,11 @@
+// Google's mirror of Maven Central first: Central answers CI runners with 429 (too many requests)
 pluginManagement {
-  // the portal too: Maven Central now and then fails to serve the Kotlin plugin to CI runners
-  repositories { google(); mavenCentral(); gradlePluginPortal() }
+  repositories { google(); maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }; mavenCentral() }
 }
 dependencyResolutionManagement {
   repositories {
     google()
+    maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
     mavenCentral()
     maven { url "https://jitpack.io"; content { includeGroupByRegex "com\\.github\\.holepunchto.*" } } // bare-kit
   }

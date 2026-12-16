@@ -358,7 +358,7 @@ jobs:
         run: node prepare.js
       - name: build
         working-directory: Hyperscape/android
-        run: ./gradlew --no-daemon assembleRelease || { sleep 60; ./gradlew --no-daemon assembleRelease; } # plugin downloads fail now and then
+        run: ./gradlew --no-daemon assembleRelease
       - name: check the APK
         working-directory: Hyperscape/android/app/build/outputs/apk/release
         run: |
