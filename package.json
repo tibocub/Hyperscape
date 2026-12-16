@@ -1,7 +1,7 @@
 {
   "name": "hyperscape",
   "productName": "Hyperscape",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "upgrade": "pear://ex5z59oxwpswpcy3gccy6ikptn4mxcnxwcck53qeyn7rm6a7crxy",
   "private": true,
   "description": "A peer-to-peer browser: sites live with their owner and their visitors.",
@@ -9,12 +9,30 @@
   "main": "shell/main.js",
   "license": "MIT",
   "imports": {
-    "fs": { "bare": "bare-fs", "default": "fs" },
-    "path": { "bare": "bare-path", "default": "path" },
-    "os": { "bare": "bare-os", "default": "os" },
-    "process": { "bare": "bare-process", "default": "process" },
-    "child_process": { "bare": "bare-subprocess", "default": "child_process" },
-    "url": { "bare": "bare-url", "default": "url" }
+    "fs": {
+      "bare": "bare-fs",
+      "default": "fs"
+    },
+    "path": {
+      "bare": "bare-path",
+      "default": "path"
+    },
+    "os": {
+      "bare": "bare-os",
+      "default": "os"
+    },
+    "process": {
+      "bare": "bare-process",
+      "default": "process"
+    },
+    "child_process": {
+      "bare": "bare-subprocess",
+      "default": "child_process"
+    },
+    "url": {
+      "bare": "bare-url",
+      "default": "url"
+    }
   },
   "scripts": {
     "start": "electron .",
