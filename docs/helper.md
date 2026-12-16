@@ -61,13 +61,15 @@ node engine/cli.js helper [--config <file>] [--dir <folder>] [--join hg:...]
 It stays online until Ctrl+C (SIGINT) or SIGTERM and logs to stdout (the journal under systemd:
 `journalctl -u hyperscape-helper -f`).
 
-## The standalone helper (Linux x86_64)
+## The standalone helper
 
 The same helper as one file, with the I2P router in it: nothing to clone or install. Each release has
-`Hyperscape-Helper-Linux`, or build it (with the router addon in place, [router.md](router.md)):
+`Hyperscape-Helper-Linux` (x86_64; `chmod +x` it first), `Hyperscape-Helper-Windows.exe` (x86_64) and
+`Hyperscape-Helper-macOS` (Apple Silicon; unsigned, so macOS asks before running it), or build the one for your
+machine (with the router addon in place, [router.md](router.md)):
 
 ```bash
-npm run build:helper     # out/helper/linux-x64/hyperscape-helper
+npm run build:helper     # out/helper/<platform>-<arch>/hyperscape-helper
 ./hyperscape-helper [--config <file>] [--dir <folder>] [--join hg:...]
 ./hyperscape-helper purge --helper
 ```

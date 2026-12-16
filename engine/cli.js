@@ -15,8 +15,8 @@ import presets from '../shell/preset.json' with { type: 'json' }
 import i2pNodes from '../shell/i2p-bootstrap.json' with { type: 'json' }
 
 const standalone = !import.meta.url.startsWith('file:') // bare-build's single binary
-// shortcut: only the Linux x64 binary carries the router's addon (engine/standalone.js); add others with their builds
-const STANDALONE_ROUTER = process.platform === 'linux' && process.arch === 'x64'
+// the hosts the router addon is built for, and so the helper binaries (package.json "#router-addon")
+const STANDALONE_ROUTER = process.arch === (process.platform === 'darwin' ? 'arm64' : 'x64')
 
 const USAGE = `usage:
   publish <folder>   publish a site folder (made the first time; same key after), then stay online

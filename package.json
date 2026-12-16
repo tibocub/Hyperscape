@@ -41,6 +41,11 @@
     "events": {
       "bare": "bare-events",
       "default": "events"
+    },
+    "#router-addon": {
+      "linux": "./router/prebuilds/linux-x64/i2pd.node",
+      "win32": "./router/prebuilds/win32-x64/i2pd.node",
+      "darwin": "./router/prebuilds/darwin-arm64/i2pd.node"
     }
   },
   "scripts": {

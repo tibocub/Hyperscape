@@ -140,24 +140,6 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "uninstaller exit $($p.ExitCode)" }
           Start-Sleep -Seconds 3
           foreach ($f in @($dir) + $lnk) { if (Test-Path $f) { throw "left behind: $f" } }
-      # one file, from the same checkout as the app above, so both carry the same engine (scripts/build-helper.js)
-      - name: standalone helper
-        if: runner.os == 'Linux'
-        working-directory: Hyperscape
-        run: |
-          npm run build:helper
-          cp out/helper/linux-x64/hyperscape-helper "$RUNNER_TEMP/Hyperscape-Helper-Linux"
-          # it starts from a folder with nothing beside it; no I2P and a dead bootstrap: CI joins no network
-          cd "$RUNNER_TEMP"
-          HYPERSCAPE_NO_I2P=1 timeout -s INT 60 ./Hyperscape-Helper-Linux --dir "$RUNNER_TEMP/helper-data" --config "$RUNNER_TEMP/helper.conf" --bootstrap 127.0.0.1:1 > helper.log 2>&1 || true
-          cat helper.log
-          grep -q 'online; stop with' helper.log
-      - uses: actions/upload-artifact@v4
-        if: runner.os == 'Linux'
-        with:
-          name: Hyperscape-Helper-Linux
-          path: ${{ runner.temp }}/Hyperscape-Helper-Linux
-          if-no-files-found: error
       # the names people see on the release: the platform in them, for someone who only wants "the Windows one"
       - name: name it
         working-directory: Hyperscape/out/dist
@@ -168,6 +150,113 @@ jobs:
         with:
           name: ${{ matrix.name }}
           path: Hyperscape/out/dist/${{ matrix.name }}* # Windows: the installer and the portable zip
+          if-no-files-found: error
+
+  # The helper as one file (scripts/build-helper.js), from the same tag as the apps, so all carry the same engine.
+  helper:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: Hyperscape-Helper-Linux, host: linux-x64, bin: hyperscape-helper, ext: '' }
+          - { os: windows-latest, name: Hyperscape-Helper-Windows, host: win32-x64, bin: hyperscape-helper.exe, ext: .exe }
+          - { os: macos-latest, name: Hyperscape-Helper-macOS, host: darwin-arm64, bin: hyperscape-helper, ext: '' }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Hyperscape
+      - name: the sibling commits this release is pinned to (scripts/pin.js)
+        id: pin
+        shell: bash
+        run: jq -r 'to_entries[] | "\(.key)=\(.value)"' Hyperscape/siblings.json >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/hypergraph
+          ref: ${{ steps.pin.outputs.hypergraph }}
+          path: hypergraph
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/swarmwire
+          ref: ${{ steps.pin.outputs.swarmwire }}
+          path: swarmwire
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/HyperDNS
+          ref: ${{ steps.pin.outputs.hyperDNS }}
+          path: hyperDNS
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/SwarmFS
+          ref: ${{ steps.pin.outputs.SwarmFS }}
+          path: SwarmFS
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/hypermd
+          ref: ${{ steps.pin.outputs.HyperMD }}
+          path: HyperMD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: tag matches package.json
+        if: github.ref_type == 'tag'
+        working-directory: Hyperscape
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::tag $GITHUB_REF_NAME, package.json version $version"; exit 1; }
+      - name: siblings (install; types are not needed to build)
+        run: |
+          for dir in hypergraph swarmwire HyperMD hyperDNS SwarmFS; do
+            (cd "$dir" && if [ -f package-lock.json ]; then npm ci; else npm install; fi)
+          done
+      - run: npm ci
+        working-directory: Hyperscape
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+      # router/prebuilds is not in git: the addon is built by the router workflow (vcpkg, ~1 h), whose newest
+      # run has it as an artifact. Fetching beats rebuilding it on every release. If the
+      # artifact expired (90 days) or never ran, run the router workflow by hand and re-run this job.
+      - name: router addon (from the router workflow)
+        working-directory: Hyperscape
+        run: |
+          # by artifact, not by run: a run whose macOS job failed is "failed" but still holds the good Windows and Linux ones
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=router-${{ matrix.host }}&per_page=10" --jq '[.artifacts[] | select(.expired == false)][0].workflow_run.id')
+          [ -n "$run" ] && [ "$run" != null ] || { echo "::error::no router-${{ matrix.host }} artifact: run the router workflow first"; exit 1; }
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "router-${{ matrix.host }}" --dir router/prebuilds
+          test -f "router/prebuilds/${{ matrix.host }}/i2pd.node"
+      - name: build
+        working-directory: Hyperscape
+        run: npm run build:helper
+      # started from a folder with nothing beside it; no I2P and a dead bootstrap: CI joins no network
+      - name: check it starts
+        env:
+          HYPERSCAPE_NO_I2P: 1
+        run: |
+          cp "Hyperscape/out/helper/${{ matrix.host }}/${{ matrix.bin }}" "$RUNNER_TEMP/${{ matrix.name }}${{ matrix.ext }}"
+          cd "$RUNNER_TEMP"
+          "./${{ matrix.name }}${{ matrix.ext }}" --dir helper-data --config helper.conf --bootstrap 127.0.0.1:1 > helper.log 2>&1 &
+          for i in $(seq 60); do grep -q 'online; stop with' helper.log && break; sleep 1; done
+          kill $! || true
+          cat helper.log
+          grep -q 'online; stop with' helper.log
+      - name: Defender scan, fails on any detection
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -SignatureUpdate
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$env:RUNNER_TEMP\${{ matrix.name }}.exe" -DisableRemediation
+          if ($LASTEXITCODE -ne 0) { Write-Error "Defender flagged the helper (exit $LASTEXITCODE): do not ship it"; exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ runner.temp }}/${{ matrix.name }}${{ matrix.ext }}
           if-no-files-found: error
 
   # The signed APK: updates over Pear must carry the same signature forever, so it is signed with the maintainer's key
@@ -282,8 +371,8 @@ jobs:
 
   release:
     name: draft release
-    needs: [build, android]
-    # the desktop builds don't wait on Android: a missing signing key fails the android job only, its APK just isn't attached
+    needs: [build, helper, android]
+    # the desktop builds don't depend on the others: a failed Android or helper job just leaves its file out
     if: ${{ !cancelled() && needs.build.result == 'success' && github.ref_type == 'tag' }}
     runs-on: ubuntu-24.04
     env:
