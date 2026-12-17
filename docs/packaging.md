@@ -64,7 +64,9 @@ What the CI build is, and is not:
 
 ## Each release
 
-1. **Version**: raise `"version"` in `package.json` (`0.0.1` → `0.0.2`). Only a higher version reaches installed copies; there is no going back down, so a rollback is a new, higher version. Commit.
+1. **Version**: `git pull` here and in each sibling, then `npm install`. The version was raised when the release was
+   tagged ("Cut a release"). Only a higher version reaches installed copies; there is no going back down, so a rollback
+   is a new, higher version.
 2. **Publish the apps, then build on Windows** (in the repo, on the PC). Stop anything running on the owner
    folder first (`cli.js publish`): the build opens it to pack the apps.
 
@@ -98,11 +100,12 @@ What the CI build is, and is not:
 4. **Make the release folder** (on the PC):
 
    ```bash
-   npm run release -- out/dist/win-unpacked ../Hyperscape.AppImage ../Hyperscape-Android.apk ../Hyperscape-Helper-*
+   npm run release -- out/dist/win-unpacked ../Hyperscape.AppImage ../Hyperscape-Android.apk ../Hyperscape-Helper-Linux ../Hyperscape-Helper-Windows.exe
    ```
 
    The helpers (`Hyperscape-Helper-Linux`, `-Windows.exe`, `-macOS`) are the ones on the version's GitHub release
-   (`gh release download v0.0.6 -p "Hyperscape-Helper-*"`, or the browser), under those names. They are what running
+   (the browser, or `gh release download v<version> -p "Hyperscape-Helper-*"`), under those names; add
+   `../Hyperscape-Helper-macOS` when the release has it. Name each file: Windows expands no `*`. They are what running
    helpers [update themselves](helper.md#updates) from: left out, helpers stay on their version.
 
    It makes `out/release/hyperscape-<version>/` and prints the next command. A release can also carry one OS only: the other OS keeps its previous version.
